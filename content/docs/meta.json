@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "---Getting Started---",
+    "getting-started",
+    "---Architecture & Security---",
+    "architecture",
+    "---Core AI & Voice---",
+    "core-features",
+    "---Database & API---",
+    "database",
+    "api",
+    "---Frontend & Operations---",
+    "frontend"
+  ]
+}

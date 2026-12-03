@@ -1,0 +1,100 @@
+---
+title: Installation
+description: Panduan instalasi lengkap proyek PT Aegora Assist v3 dari repositori hingga server lokal siap dijalankan.
+---
+
+Panduan ini menjelaskan langkah-langkah menjalankan aplikasi **Aegora Assist** secara lokal menggunakan Node.js, PostgreSQL, dan Prisma ORM.
+
+## Prasyarat Sistem
+
+Pastikan lingkungan pengembangan Anda memiliki komponen berikut:
+
+- **Node.js** versi `20.x` atau lebih baru (`@types/node` `^20` digunakan pada proyek)
+- **PostgreSQL** (`14+` direkomendasikan) yang aktif dan dapat diakses melalui `DATABASE_URL`
+- **npm** (atau package manager yang kompatibel dengan `package-lock.json`)
+
+## Langkah Instalasi
+
+<Steps>
+  <Step>
+    ### Install Dependensi Node.js
+
+    Masuk ke direktori root proyek `aegora_assist_nextjs` dan instal seluruh paket dari `package-lock.json`:
+
+    ```bash
+    npm install
+    ```
+  </Step>
+  <Step>
+    ### Konfigurasi Environment Variables
+
+    Buat file `.env` di root proyek dan isi minimal `DATABASE_URL` serta `JWT_SECRET`. Lihat daftar lengkap variabel di [Environment Variables](/docs/getting-started/environment).
+
+    ```dotenv
+    DATABASE_URL="postgresql://postgres:password@localhost:5432/aegora_assist?schema=public"
+    JWT_SECRET="ganti-dengan-secret-key-panjang-dan-acak"
+    ```
+  </Step>
+  <Step>
+    ### Generate Prisma Client & Push Schema
+
+    Hasilkan klien Prisma dari `prisma/schema.prisma` dan sinkronkan seluruh 11 tabel ke database PostgreSQL:
+
+    ```bash
+    npx prisma generate
+    npx prisma db push
+    ```
+  </Step>
+  <Step>
+    ### Jalankan Database Seeder
+
+    Isi data awal hotel (akun demo tamu & staf, pengaturan persona default, 2 tipe kamar, dan 4 item basis pengetahuan):
+
+    ```bash
+    npx tsx prisma/seed.ts
+    ```
+  </Step>
+  <Step>
+    ### Jalankan Server Development
+
+    Mulai server Next.js 16 (Turbopack aktif secara default):
+
+    ```bash
+    npm run dev
+    ```
+
+    Aplikasi akan berjalan di `http://localhost:3000`.
+  </Step>
+</Steps>
+
+## Konfigurasi Next.js (`next.config.ts`)
+
+Proyek mengaktifkan fitur eksperimental Next.js 16 dan loader Turbopack khusus CSS di `next.config.ts`:
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+```
+
+## NPM Scripts
+
+| Perintah | Deskripsi |
+| --- | --- |
+| `npm run dev` | Menjalankan server pengembangan Next.js (`next dev`) |
+| `npm run build` | Membangun bundle produksi (`next build`) |
+| `npm run start` | Menjalankan server produksi (`next start`) |
+| `npm run lint` | Menjalankan pemeriksaan ESLint (`eslint.config.mjs`) |

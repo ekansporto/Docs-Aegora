@@ -1,13 +1,56 @@
 ---
-title: Hello World
-description: Your first document
+title: Introduction
+description: Overview produk, kapabilitas utama, dan tech stack resmi platform PT Aegora Assist v3.
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
+**Aegora Assist** (`aegora_assist_nextjs` v0.1.0) adalah platform **AI Hotel Concierge & Smart Hospitality** milik **PT Aegora Hospitality**. Aplikasi ini menggabungkan asisten obrolan tekstual dwibahasa (`ID` / `EN`), panggilan suara *real-time* full-duplex, ekstraksi konteks dokumen PDF, pemesanan F&B/Spa terintegrasi folio kamar, manajemen tiket housekeeping, serta portal operasional staf hotel dalam satu aplikasi Next.js App Router.
 
-## What is Next?
+<Callout type="info" title="Filosofi Arsitektur Hybrid">
+  Aegora Assist tidak hanya mengandalkan LLM mentah. Permintaan operasional kritis seperti **situasi darurat**, **komplain tamu bernada tinggi**, **permintaan housekeeping**, **pesanan F&B/Spa**, dan **intent reservasi kamar** diproses terlebih dahulu oleh *deterministic intent dispatcher* sebelum diteruskan ke model AI generatif.
+</Callout>
+
+## Kapabilitas Utama
 
 <Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
+  <Card
+    title="AI Concierge & Intent Dispatch"
+    href="/docs/core-features/ai-concierge"
+    description="Deteksi darurat, eskalasi komplain otomatis ke Duty Manager, tiket housekeeping (HK-*), folio order (ORD-*), dan LLM Netra DeepSeek."
+  />
+  <Card
+    title="Deepgram Voice Agent"
+    href="/docs/core-features/voice-agent"
+    description="Panggilan suara interaktif memakai Nova-3 STT, Think-Fast, dan Flux Dewi TTS (v2) dengan function calling & Web Speech fallback."
+  />
+  <Card
+    title="PDF Voucher & RAG Context"
+    href="/docs/core-features/pdf-rag"
+    description="Unggah dokumen PDF langsung dari workspace chat, ekstraksi teks dengan pdf-parse, dan injeksi konteks ke system prompt."
+  />
+  <Card
+    title="Staff Operations Dashboard"
+    href="/docs/frontend/admin-dashboard"
+    description="Kontrol AI Persona hotel, pelacakan status tiket housekeeping, monitor eskalasi kritis, pesanan kamar, dan reservasi tamu."
+  />
 </Cards>
+
+## Tech Stack & Dependensi
+
+Seluruh modul dibangun di atas ekosistem React dan TypeScript modern sesuai konfigurasi pada `package.json`:
+
+| Komponen | Paket / Versi | Peran dalam Sistem |
+| --- | --- | --- |
+| **Framework** | `next` `16.5.0` | App Router, Route Handlers (`/api/*`), Turbopack CSS, `cacheComponents` |
+| **UI Runtime** | `react` & `react-dom` `19.3.1` | Server & Client Components |
+| **Database & ORM** | `prisma` & `@prisma/client` `^6.19.3` | Skema 11 model PostgreSQL dan query builder type-safe |
+| **Authentication** | `jose` `^6.2.19`, `bcryptjs` `^3.0.3` | JWT `HS256` session cookie (`aegora_session`) & password hashing |
+| **Text AI Provider** | Netra Runtime API | Endpoint OpenAI-compatible (`/v1/chat/completions`), default `deepseek/deepseek-v4.1-flash` |
+| **Voice AI Provider** | Deepgram Agent API | WebSocket `wss://agent.deepgram.com/v1/agent/converse` (`nova-3`, `think-fast`, `flux-dewi-id`) |
+| **PDF Parsing** | `pdf-parse` `^2.4.5` | Ekstraksi teks dokumen voucher/tiket PDF tamu |
+| **Styling & Icons** | `tailwindcss` `^4.3.3`, `lucide-react` `^1.86.0` | Desain luxury hospitality (`#FAF5E8` & `#571724`) + ikon UI |
+
+## Jalur Cepat Navigasi
+
+- **Engineer baru?** Mulai dari [Installation](/docs/getting-started/installation) dan [Environment Variables](/docs/getting-started/environment).
+- **Ingin memahami alur data?** Baca [System Overview](/docs/architecture/system-overview) dan [Prisma Database Schema](/docs/database/schema).
+- **Integrasi client atau frontend?** Lihat [REST API Overview](/docs/api/overview).

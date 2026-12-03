@@ -1,0 +1,54 @@
+---
+title: Authentication & Session
+description: Mekanisme autentikasi JWT HS256 berbasis HTTP-only cookie dan otorisasi peran tamu vs staf hotel.
+---
+
+Autentikasi di Aegora Assist dikelola sepenuhnya secara *stateless* pada cookie HTTP-only menggunakan library `jose` (`HS256`) dan hashing kata sandi dengan `bcryptjs`, tanpa ketergantungan pada library auth eksternal.
+
+## Alur Token & Cookie (`src/lib/auth.ts`)
+
+| Properti | Nilai / Konfigurasi |
+| --- | --- |
+| **Nama Cookie** | `aegora_session` |
+| **Algoritma JWT** | `HS256` (`SignJWT` / `jwtVerify` dari `jose`) |
+| **Masa Berlaku (`maxAge`)** | `7d` (`60 * 60 * 24 * 7` detik) |
+| **Security Flags** | `httpOnly: true`, `sameSite: 'lax'`, `path: '/'`, `secure: process.env.NODE_ENV === 'production'` |
+
+### Struktur `SessionPayload`
+
+```ts
+export interface SessionPayload {
+  userId: number;
+  email: string;
+  role: string;
+  name: string;
+}
+```
+
+## Helper Autentikasi Utama
+
+<Accordions>
+  <Accordion title="createSessionToken & verifySessionToken">
+    `createSessionToken(payload)` menandatangani payload JWT dengan `JWT_SECRET` menggunakan `TextEncoder`. `verifySessionToken(token)` memvalidasi tanda tangan serta memastikan `userId` bertipe `number` dan `email` bertipe `string`. Jika token kadaluarsa atau tidak valid, fungsi mengembalikan `null`.
+  </Accordion>
+  <Accordion title="getSessionUser()">
+    Membaca cookie `aegora_session` melalui `cookies()` Next.js, memverifikasi JWT, lalu melakukan query `prisma.user.findUnique` berdasarkan `payload.userId` dengan proyeksi aman (`id`, `name`, `email`, `role`, `phone`, `createdAt` — kolom `password` tidak pernah dikembalikan).
+  </Accordion>
+  <Accordion title="isStaffRole(role, email)">
+    Menentukan apakah pengguna berhak mengakses portal operasional staf (`/admin` dan `/api/admin`). Fungsi mengembalikan `true` jika:
+    - `role === 'staff'`, atau
+    - `role === 'admin'`, atau
+    - `email` mengandung substring `'admin@'`.
+  </Accordion>
+</Accordions>
+
+## Matriks Akses Halaman & API
+
+| Route | Akses Tamu (`user`) | Akses Staf (`staff`) | Tanpa Sesi |
+| --- | --- | --- | --- |
+| `/` (Landing Page) | Diizinkan | Diizinkan | Diizinkan |
+| `/login`, `/register` | Diizinkan | Diizinkan | Diizinkan |
+| `/chat` | Diizinkan | Diizinkan | Redirect ke `/login` |
+| `/profile` & `/api/profile` | Diizinkan | Diizinkan | `401` / Redirect ke `/login` |
+| `/admin` & `/api/admin` | `403 Forbidden` | Diizinkan | `403` / Redirect ke `/login` |
+| `/api/chat/*` & `/api/voice/*` | Diizinkan | Diizinkan | Diizinkan (sesi anonim/tamu) |

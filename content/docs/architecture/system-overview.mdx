@@ -1,0 +1,94 @@
+---
+title: System Overview
+description: Peta struktur direktori, lapisan arsitektur, dan alur pemrosesan permintaan di PT Aegora Assist v3.
+---
+
+Aegora Assist dibangun dengan **Next.js App Router** dalam satu codebase terpadu (*monolithic fullstack*). Antarmuka tamu, portal admin staf, Route Handlers API, mesin NLP/LLM, dan skema Prisma ORM berada di repositori yang sama.
+
+## Struktur Direktori Proyek
+
+<Files>
+  <Folder name="prisma" defaultOpen>
+    <File name="schema.prisma" />
+    <File name="seed.ts" />
+  </Folder>
+  <Folder name="public" defaultOpen>
+    <Folder name="images">
+      <File name="aegora-logo.jpg" />
+    </Folder>
+    <Folder name="uploads" />
+  </Folder>
+  <Folder name="src" defaultOpen>
+    <Folder name="lib" defaultOpen>
+      <File name="auth.ts" />
+      <File name="deepgram.ts" />
+      <File name="netraChat.ts" />
+      <File name="prisma.ts" />
+    </Folder>
+    <Folder name="components" defaultOpen>
+      <File name="PublicNavbar.tsx" />
+      <File name="PublicFooter.tsx" />
+      <File name="VoiceCallOverlay.tsx" />
+    </Folder>
+    <Folder name="app" defaultOpen>
+      <File name="layout.tsx" />
+      <File name="globals.css" />
+      <File name="page.tsx" />
+      <Folder name="login">
+        <File name="page.tsx" />
+      </Folder>
+      <Folder name="register">
+        <File name="page.tsx" />
+      </Folder>
+      <Folder name="chat">
+        <File name="page.tsx" />
+      </Folder>
+      <Folder name="profile">
+        <File name="page.tsx" />
+      </Folder>
+      <Folder name="admin">
+        <File name="page.tsx" />
+      </Folder>
+      <Folder name="api">
+        <Folder name="auth">
+          <File name="login/route.ts" />
+          <File name="register/route.ts" />
+          <File name="me/route.ts" />
+          <File name="logout/route.ts" />
+        </Folder>
+        <Folder name="chat">
+          <File name="send/route.ts" />
+          <File name="history/route.ts" />
+          <File name="booking/route.ts" />
+          <File name="upload-pdf/route.ts" />
+        </Folder>
+        <Folder name="voice">
+          <File name="settings/route.ts" />
+          <File name="function-call/route.ts" />
+        </Folder>
+        <File name="profile/route.ts" />
+        <File name="admin/route.ts" />
+      </Folder>
+    </Folder>
+  </Folder>
+</Files>
+
+## Lapisan Arsitektur
+
+1. **Presentation Layer (`src/app/*/page.tsx` & `src/components/*`)**
+   - Halaman publik SSR (`src/app/page.tsx`) dengan `PublicNavbar` dan `PublicFooter`.
+   - Workspace interaktif client-side (`'use client'`) untuk `/chat`, `/admin`, `/profile`, `/login`, dan `/register`.
+   - `VoiceCallOverlay` menangani streaming audio `AudioContext`, `ScriptProcessorNode`, serta WebSocket ke Deepgram Agent API.
+2. **API & Route Handler Layer (`src/app/api/**`)**
+   - Seluruh endpoint menggunakan standar Web `Request` / `NextResponse`.
+   - Verifikasi sesi dilakukan di server melalui `getSessionUser()` dan `isStaffRole()` dari `src/lib/auth.ts`.
+3. **Domain & AI Services (`src/lib/*`)**
+   - `netraChat.ts`: Pipeline hybrid deteksi intent berbasis regex + panggilan REST ke Netra Runtime + fallback simulasi.
+   - `deepgram.ts`: Generator konfigurasi Deepgram Voice Agent + pembangun konteks database hotel (`buildHotelVoiceContext`).
+   - `prisma.ts`: Singleton `PrismaClient` pada `globalThis` untuk mencegah kebocoran koneksi selama Hot Module Replacement (`development`).
+4. **Persistence Layer (`prisma/schema.prisma`)**
+   - PostgreSQL sebagai penyimpanan tunggal untuk user, histori percakapan, dokumen PDF, pengaturan hotel, katalog kamar, tiket housekeeping, pesanan kamar, reservasi, dan eskalasi.
+
+## Diagram Alur Sistem & AI
+
+Untuk melihat visualisasi alur permintaan dari browser hingga database serta cabang keputusan mesin AI teks & suara, buka halaman [System & AI Flowcharts](/docs/architecture/flowcharts).

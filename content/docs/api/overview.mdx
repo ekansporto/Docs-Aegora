@@ -1,0 +1,46 @@
+---
+title: REST API Overview
+description: Indeks seluruh 13 Route Handler API Next.js, format response standar, dan mekanisme autentikasi.
+---
+
+Seluruh backend **Aegora Assist** diekspos melalui Next.js App Router Route Handlers di direktori `src/app/api/`. Format pertukaran data menggunakan **JSON** (kecuali unggah dokumen PDF yang menggunakan `multipart/form-data`).
+
+## Konvensi Response & Error
+
+Sebagian besar endpoint sukses mengembalikan envelope standar dengan properti `status: 'success'`:
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+Ketika validasi input atau otorisasi gagal, server mengembalikan JSON `{ "error": "..." }` dengan kode status HTTP berikut:
+
+| Status Code | Arti | Contoh Kondisi |
+| --- | --- | --- |
+| `200` | OK | Permintaan berhasil diproses |
+| `400` | Bad Request | `action` tidak dikenali di `/api/admin` atau nama fungsi voice tidak valid |
+| `401` | Unauthorized | Cookie `aegora_session` tidak ada/tidak valid atau password login salah |
+| `403` | Forbidden | Akun ber-role `user` mencoba mengakses `/api/admin` |
+| `422` | Unprocessable Entity | Field wajib kosong, email duplikat, atau konfirmasi password tidak cocok |
+| `500` | Internal Server Error | Kegagalan tak terduga pada database atau file system |
+
+## Indeks Endpoint
+
+| Grup | Method & Path | Auth Required | Dokumentasi Detail |
+| --- | --- | --- | --- |
+| **Auth** | `POST /api/auth/login` | Publik | [Auth & Profile API](/docs/api/auth-and-profile#login) |
+| **Auth** | `POST /api/auth/register` | Publik | [Auth & Profile API](/docs/api/auth-and-profile#register) |
+| **Auth** | `GET /api/auth/me` | Opsional | [Auth & Profile API](/docs/api/auth-and-profile#current-user) |
+| **Auth** | `POST /api/auth/logout` | Opsional | [Auth & Profile API](/docs/api/auth-and-profile#logout) |
+| **Profile** | `GET /api/profile` | User / Staff | [Auth & Profile API](/docs/api/auth-and-profile#get-profile) |
+| **Profile** | `PUT / PATCH /api/profile` | User / Staff | [Auth & Profile API](/docs/api/auth-and-profile#update-profile) |
+| **Chat** | `POST /api/chat/send` | Publik / Tamu | [Chat & Booking API](/docs/api/chat-and-booking#send-message) |
+| **Chat** | `GET /api/chat/history` | Publik / Tamu | [Chat & Booking API](/docs/api/chat-and-booking#chat-history) |
+| **Chat** | `POST /api/chat/upload-pdf` | Publik / Tamu | [Chat & Booking API](/docs/api/chat-and-booking#upload-pdf) |
+| **Booking** | `POST /api/chat/booking` | Publik / Tamu | [Chat & Booking API](/docs/api/chat-and-booking#create-booking) |
+| **Voice** | `GET /api/voice/settings` | Publik / Tamu | [Voice & Admin API](/docs/api/voice-and-admin#voice-settings) |
+| **Voice** | `POST /api/voice/function-call` | Publik / Tamu | [Voice & Admin API](/docs/api/voice-and-admin#voice-function-call) |
+| **Admin** | `GET / POST /api/admin` | **Staff Only** | [Voice & Admin API](/docs/api/voice-and-admin#admin-operations) |

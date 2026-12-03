@@ -1,0 +1,89 @@
+---
+title: Prisma Database Schema
+description: Dokumentasi lengkap 11 model PostgreSQL, kolom, tipe data, relasi, dan konvensi mapping di prisma/schema.prisma.
+---
+
+Basis data **Aegora Assist** menggunakan **PostgreSQL** dengan **Prisma ORM** (`prisma/schema.prisma`). Seluruh model memakai penamaan *camelCase* di TypeScript dan dipetakan ke nama tabel/kolom *snake_case* di PostgreSQL menggunakan `@map` dan `@@map`.
+
+## Ringkasan 11 Model
+
+| Model Prisma | Tabel PostgreSQL | Deskripsi |
+| --- | --- | --- |
+| `User` | `users` | Akun tamu (`user`) dan staf hotel (`staff`) |
+| `Conversation` | `conversations` | Sesi obrolan unik per `sessionId` |
+| `Message` | `messages` | Pesan individual (`user` / `assistant`) dalam percakapan |
+| `HotelSetting` | `hotel_settings` | Konfigurasi key-value hotel (`hotel_name`, `ai_persona`, dll.) |
+| `Room` | `rooms` | Katalog tipe kamar, tarif per malam, pajak, dan fasilitas |
+| `HotelKnowledge` | `hotel_knowledge` | Basis pengetahuan resmi hotel dwibahasa (`id` / `en`) |
+| `HousekeepingTicket` | `housekeeping_tickets` | Tiket permintaan barang/layanan housekeeping (`HK-*`) |
+| `RoomOrder` | `room_orders` | Pesanan F&B & Spa dengan tagihan folio kamar (`ORD-*`) |
+| `GuestBooking` | `guest_bookings` | Data reservasi kamar tamu (`AEG-BKG-*`) |
+| `UrgentEscalation` | `urgent_escalations` | Tiket eskalasi darurat & komplain berat |
+| `ChatDocument` | `chat_documents` | Metadata dan teks ekstraksi dokumen PDF unggahan tamu |
+
+## Detail Skema & Relasi
+
+### `User`, `Conversation`, & `Message`
+
+- `User.id` (`Int`, autoincrement) berelasi **one-to-many** ke `Conversation.userId` (`onDelete: SetNull`, sehingga riwayat sesi anonim atau terautentikasi tetap aman jika user dihapus).
+- `Conversation.sessionId` bersifat `@unique` dan berelasi **one-to-many** ke `Message.conversationId` dengan `onDelete: Cascade`.
+
+```prisma title="prisma/schema.prisma (Core Entities)"
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  role          String         @default("user")
+  phone         String?
+  password      String
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  conversations Conversation[]
+
+  @@map("users")
+}
+
+model Conversation {
+  id        Int       @id @default(autoincrement())
+  userId    Int?      @map("user_id")
+  sessionId String    @unique @map("session_id")
+  title     String    @default("Percakapan Baru")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  messages  Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int          @map("conversation_id")
+  role           String       @default("user")
+  content        String       @db.Text
+  facilityData   Json?        @map("facility_data")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+```
+
+### Konfigurasi & Pengetahuan Hotel
+
+| Model | Field Penting | Tipe & Default |
+| --- | --- | --- |
+| `HotelSetting` | `key` (`@unique`), `value` (`Text?`) | Menyimpan `hotel_name`, `ai_persona`, `hotel_phone`, `proactive_upsell` |
+| `Room` | `name`, `slug` (`@unique`), `category` (`"deluxe"`), `pricePerNight` (`Decimal(12,2)`), `taxPercent` (`21`), `capacity` (`2`), `sizeSqm` (`36`), `bedType` (`"1 King Bed"`), `totalUnits` (`5`), `isAvailable` (`true`), `facilities` (`Json?`), `description` (`Text?`) | Katalog tipe kamar hotel yang diinjeksikan ke AI Text & Voice |
+| `HotelKnowledge` | `category` (`"facility"`), `title`, `content` (`Text`), `contentEn` (`Text?`), `location`, `operatingHours`, `extraFee`, `isActive` (`true`), `sortOrder` (`0`) | Kebijakan check-in/out, restoran, spa, dan fasilitas umum |
+
+### Operasional & Transaksi Tamu
+
+| Model | Kode Unik / Identitas | Status Default & Field Khusus |
+| --- | --- | --- |
+| `HousekeepingTicket` | `ticketCode` (`@unique`, format `HK-*`) | `sessionId?`, `roomNumber?`, `items` (`Text`), `status` (`"pending"`), `notes?` |
+| `RoomOrder` | `orderCode` (`@unique`, format `ORD-*`) | `sessionId?`, `roomNumber?`, `type` (`"fnb"` \| `"spa"`), `itemsJson` (`Json`), `totalAmount` (`Decimal(12,2)` default `0`), `billedToFolio` (`true`), `status` (`"confirmed"`) |
+| `GuestBooking` | `bookingCode` (`@unique`, format `AEG-BKG-*`) | `guestName`, `guestPhone`, `guestEmail?`, `roomType`, `checkInDate` (`Date`), `checkOutDate` (`Date`), `guestCount` (`2`), `specialRequests?`, `status` (`"pending_hotel_contact"`) |
+| `UrgentEscalation` | `id` (auto-increment) | `sessionId?`, `roomNumber?`, `guestMessage` (`Text`), `sentiment` (`"angry"` \| `"emergency"`), `priority` (`"high"` / `"critical"`), `status` (`"open"`) |
+| `ChatDocument` | `id` (auto-increment) | `sessionId?`, `fileName`, `filePath`, `extractedText` (`Text?`, max 5000 chars) |

@@ -1,0 +1,45 @@
+---
+title: PDF Upload & Document RAG
+description: Unggah dokumen PDF voucher atau tiket tamu, ekstraksi teks menggunakan pdf-parse, dan injeksi konteks ke Netra AI.
+---
+
+Tamu hotel dapat mengunggah dokumen PDF (seperti *e-voucher* OTA, tiket pesawat untuk koordinasi antar-jemput bandara, atau surat konfirmasi perusahaan) langsung melalui tombol klip/upload pada input bar `/chat`.
+
+## Alur Ekstraksi & Penyimpanan (`/api/chat/upload-pdf`)
+
+<Steps>
+  <Step>
+    ### 1. Validasi & Penyimpanan File Lokal
+
+    Endpoint `POST /api/chat/upload-pdf` menerima `multipart/form-data` berisi `file`, `session_id`, dan `locale` (`'id'` atau `'en'`).
+
+    - Nama file disanitasi dengan regex `[^a-zA-Z0-9._-]` menjadi `<timestamp>_<safeName>`.
+    - File fisik disimpan ke direktori `public/uploads/` dan dapat diakses melalui path `/uploads/<safeName>`.
+  </Step>
+  <Step>
+    ### 2. Ekstraksi Teks dengan `pdf-parse`
+
+    Buffer PDF diproses oleh library `pdf-parse` (`^2.4.5`). Jika file tidak memiliki lapisan teks atau parser menemui error, sistem menggunakan fallback pesan `"Dokumen PDF <file.name> berhasil diunggah."`.
+  </Step>
+  <Step>
+    ### 3. Persistensi di `chat_documents` & `messages`
+
+    - Teks hasil ekstraksi (maksimal `5.000` karakter) disimpan ke model `ChatDocument` bersama `sessionId`, `fileName`, dan `filePath`.
+    - Jika `Conversation` dengan `sessionId` terkait ditemukan, sistem mencatat pesan user `[Mengunggah Dokumen PDF: <file.name>]`.
+  </Step>
+  <Step>
+    ### 4. Ringkasan Instan & Injeksi RAG Lanjutan
+
+    - Server langsung memanggil `generateChatResponse()` dengan prompt ringkasan berisi potongan `1.500` karakter pertama dokumen, lalu menyimpan balasan AI ke tabel `messages`.
+    - Pada **seluruh pesan chat berikutnya** di sesi yang sama, `generateChatResponse()` mengambil hingga `3` dokumen terbaru untuk `sessionId` tersebut dan menyisipkannya (`docContext.slice(0, 3000)`) ke dalam `system` prompt `callNetraApi()`.
+  </Step>
+</Steps>
+
+## Batasan Teknis
+
+| Parameter | Nilai Batas | Lokasi Implementasi |
+| --- | --- | --- |
+| **Teks tersimpan di DB** | `5.000` karakter | `src/app/api/chat/upload-pdf/route.ts` |
+| **Teks pada ringkasan awal** | `1.500` karakter | `src/app/api/chat/upload-pdf/route.ts` |
+| **Jumlah dokumen konteks per turn** | `3` dokumen terbaru | `src/lib/netraChat.ts` |
+| **Panjang konteks RAG di prompt** | `3.000` karakter | `src/lib/netraChat.ts` |

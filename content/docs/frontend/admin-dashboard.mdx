@@ -1,0 +1,48 @@
+---
+title: Staff Admin Dashboard
+description: Dokumentasi portal operasional staf (/admin) untuk manajemen AI Persona, tiket housekeeping, eskalasi darurat, folio order, dan booking.
+---
+
+Halaman `/admin` (`src/app/admin/page.tsx`) adalah pusat kendali operasional bagi Duty Manager dan staf resepsionis hotel. Pada saat mount, halaman memanggil `GET /api/admin`; jika respons `401` atau `403`, pengguna otomatis diarahkan ke `/login`.
+
+## Pengaturan AI Persona
+
+Staf dapat mengganti kepribadian AI Concierge secara *real-time* (berlaku baik untuk Text Chat maupun Deepgram Voice Agent) melalui 3 pilihan preset yang disimpan ke `hotel_settings` (`key: 'ai_persona'`):
+
+| Key Persona | Label UI | Karakteristik Gaya Bahasa |
+| --- | --- | --- |
+| `jakarta_business` | **Jakarta Business Luxury** | Profesional, efisien, formal hangat |
+| `bali_resort` | **Bali Boutique Resort** | Santai, ramah, hangat (`"Halo Kak..."`) |
+| `luxury_heritage` | **Luxury Heritage** | Anggun, berkelas, tata krama nusantara |
+
+## 4 Panel Operasional Real-Time
+
+<Cards>
+  <Card
+    title="Tiket Housekeeping"
+    description="Menampilkan kode tiket (HK-*), nomor kamar, dan detail permintaan. Staf dapat mengubah status langsung melalui dropdown: pending, in_progress (Diproses), atau completed (Selesai)."
+  />
+  <Card
+    title="Eskalasi Komplain & Darurat"
+    description="Sorotan berlatar rose/merah untuk laporan sentiment angry atau emergency beserta nomor kamar, tingkat prioritas (critical), dan pesan asli tamu."
+  />
+  <Card
+    title="Pesanan F&B & Spa"
+    description="Daftar pesanan kamar (ORD-*) beserta kategori (FNB / SPA), nomor kamar, penanda Billed to Folio, dan status konfirmasi."
+  />
+  <Card
+    title="Reservasi Kamar"
+    description="Daftar booking yang dikirim tamu lewat formulir interaktif (AEG-BKG-*) beserta nama tamu, tipe kamar, dan status pending_hotel_contact."
+  />
+</Cards>
+
+## Alur Tindak Lanjut Staf
+
+```text
+Tamu kirim pesan / voice call
+   │
+   ├─► Housekeeping ("handuk kamar 304") ──► HK-XXXXX (pending) ──► Staf ubah ke in_progress / completed
+   ├─► Komplain ("AC bocor kamar 502")   ──► UrgentEscalation (critical) ──► Tampil di panel Eskalasi
+   ├─► F&B / Spa ("pesan nasi goreng")   ──► ORD-XXXXX (billedToFolio)   ──► Tampil di panel Pesanan
+   └─► Booking Form                      ──► AEG-BKG-XXXXXX              ──► Tampil di panel Reservasi
+```

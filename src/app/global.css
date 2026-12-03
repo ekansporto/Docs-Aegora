@@ -2,6 +2,53 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
+/* ==========================================================================
+   Laravel Documentation Theme for Fumadocs
+   ========================================================================== */
+
+@theme {
+  --font-sans: 'Instrument Sans', 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Light Mode — Crisp White & Laravel Red (#FF2D20) */
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #090910;
+  --color-fd-muted: #f7f7f9;
+  --color-fd-muted-foreground: #5c6070;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #090910;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #090910;
+  --color-fd-border: rgba(9, 9, 16, 0.09);
+  --color-fd-primary: #ff2d20;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #f4f4f6;
+  --color-fd-secondary-foreground: #090910;
+  --color-fd-accent: rgba(255, 45, 32, 0.08);
+  --color-fd-accent-foreground: #e02418;
+  --color-fd-ring: #ff2d20;
+}
+
+.dark {
+  /* Dark Mode — Signature Laravel Docs Midnight Slate (#171923) */
+  --color-fd-background: #171923;
+  --color-fd-foreground: #e2e8f0;
+  --color-fd-muted: #1f2333;
+  --color-fd-muted-foreground: #94a3b8;
+  --color-fd-popover: #1d202e;
+  --color-fd-popover-foreground: #f1f5f9;
+  --color-fd-card: #1c1f2d;
+  --color-fd-card-foreground: #f1f5f9;
+  --color-fd-border: rgba(255, 255, 255, 0.08);
+  --color-fd-primary: #ff4438;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #222638;
+  --color-fd-secondary-foreground: #f1f5f9;
+  --color-fd-accent: rgba(255, 45, 32, 0.14);
+  --color-fd-accent-foreground: #ff6b61;
+  --color-fd-ring: #ff4438;
+}
+
 html {
   scrollbar-gutter: stable;
 }
@@ -9,4 +56,156 @@ html {
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* ==========================================================================
+   Laravel Docs Header (#nd-subnav)
+   ========================================================================== */
+
+#nd-subnav {
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.dark #nd-subnav {
+  background-color: rgba(23, 25, 35, 0.92);
+}
+
+/* ==========================================================================
+   Laravel Docs Sidebar (#nd-sidebar)
+   ========================================================================== */
+
+#nd-sidebar {
+  background-color: #ffffff;
+  border-inline-end: 1px solid var(--color-fd-border);
+}
+
+.dark #nd-sidebar {
+  background-color: #171923;
+}
+
+#nd-sidebar [data-active='true'] {
+  color: var(--color-fd-primary);
+  font-weight: 600;
+  background-color: rgba(255, 45, 32, 0.07);
+}
+
+.dark #nd-sidebar [data-active='true'] {
+  background-color: rgba(255, 45, 32, 0.12);
+}
+
+/* ==========================================================================
+   Laravel Docs Prose & Headings (# Anchor Prefix)
+   ========================================================================== */
+
+.prose {
+  --tw-prose-links: #ff2d20;
+  --tw-prose-invert-links: #ff564b;
+}
+
+.prose h1 {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+.prose h2,
+.prose h3 {
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.prose h2 > a[data-card],
+.prose h3 > a[data-card] {
+  text-decoration: none;
+  font-weight: inherit;
+}
+
+.prose h2 > a[data-card]::before,
+.prose h3 > a[data-card]::before {
+  content: '#';
+  color: #ff2d20;
+  font-weight: 600;
+  margin-inline-end: 0.4rem;
+  opacity: 0.85;
+  transition: opacity 150ms ease;
+}
+
+.prose h2:hover > a[data-card]::before,
+.prose h3:hover > a[data-card]::before {
+  opacity: 1;
+}
+
+/* Laravel-style crisp links in prose */
+.prose a:not([data-card]):not(.not-prose) {
+  color: #e02418;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 45, 32, 0.35);
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.prose a:not([data-card]):not(.not-prose):hover {
+  text-decoration-color: #ff2d20;
+}
+
+.dark .prose a:not([data-card]):not(.not-prose) {
+  color: #ff6b61;
+  text-decoration-color: rgba(255, 107, 97, 0.4);
+}
+
+/* Laravel-style inline code pills (no extra quotes, crisp red tint) */
+.prose :not(pre) > code {
+  background-color: rgba(255, 45, 32, 0.07);
+  color: #c81e14;
+  border: 1px solid rgba(255, 45, 32, 0.14);
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+.dark .prose :not(pre) > code {
+  background-color: rgba(255, 45, 32, 0.14);
+  color: #ff7a70;
+  border-color: rgba(255, 68, 56, 0.25);
+}
+
+/* Clean Laravel-style Tables */
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.prose thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--color-fd-muted-foreground);
+  background-color: var(--color-fd-muted);
+}
+
+/* Codeblock subtle Laravel polish */
+figure.shiki {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  box-shadow: 0 1px 2px 0 rgba(9, 9, 16, 0.04);
+}
+
+/* Table of Contents active accent */
+#nd-toc a[data-active='true'] {
+  color: var(--color-fd-primary);
+  font-weight: 600;
+}
+
+/* Subtle selection color matching Laravel */
+::selection {
+  background-color: rgba(255, 45, 32, 0.16);
+  color: inherit;
 }

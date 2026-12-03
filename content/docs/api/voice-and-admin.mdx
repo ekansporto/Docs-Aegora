@@ -1,0 +1,80 @@
+---
+title: Voice & Admin API
+description: Spesifikasi endpoint konfigurasi Deepgram Voice Agent, eksekutor function-call suara, dan API dashboard operasional staf.
+---
+
+## Voice Settings (`GET /api/voice/settings`) [#voice-settings]
+
+Mengembalikan status ketersediaan Deepgram Voice Agent beserta objek `settings` yang sudah diperkaya konteks kamar dan fasilitas dari database via `buildHotelVoiceContext()`.
+
+<Tabs items={['Enabled (API Key Set)', 'Disabled Fallback']}>
+  <Tab value="Enabled (API Key Set)">
+    ```json
+    {
+      "status": "success",
+      "data": {
+        "enabled": true,
+        "ws_url": "wss://agent.deepgram.com/v1/agent/converse",
+        "auth_type": "token",
+        "token": "<DEEPGRAM_API_KEY>",
+        "settings": {
+          "type": "Settings",
+          "audio": { "input": { "encoding": "linear16", "sample_rate": 48000 }, "output": { "encoding": "linear16", "sample_rate": 24000, "container": "none" } },
+          "agent": { "listen": { ... }, "think": { ... }, "think_live": { ... }, "speak": { ... } }
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab value="Disabled Fallback">
+    ```json
+    {
+      "status": "success",
+      "data": {
+        "enabled": false
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Voice Function Call (`POST /api/voice/function-call`) [#voice-function-call]
+
+Menjalankan tool yang dipanggil oleh Deepgram Voice Agent dan mengembalikan hasil JSON untuk dikirim kembali lewat WebSocket `FunctionCallResponse`.
+
+```json title="Request Body"
+{
+  "name": "create_housekeeping_ticket",
+  "arguments": {
+    "room_number": "304",
+    "items": "2 handuk dan sikat gigi"
+  },
+  "session_id": "aegora_abc123_1796239200"
+}
+```
+
+Nilai `name` yang didukung:
+- `open_booking_form`
+- `check_booking`
+- `create_housekeeping_ticket`
+- `create_room_order`
+
+Nama fungsi di luar daftar tersebut mengembalikan HTTP `400` dengan `{ "status": "error", "result": { "error": "Fungsi <name> tidak dikenali." } }`.
+
+## Admin Operations (`GET` & `POST /api/admin`) [#admin-operations]
+
+Seluruh method di `/api/admin` dilindungi pemeriksaan `getSessionUser()` dan `isStaffRole(user.role, user.email)`. Akses non-staf langsung mendapat `403 Forbidden`.
+
+### `GET /api/admin`
+
+Mengambil maksimal `30` record terbaru (urut `createdAt: 'desc'`) dari `housekeepingTicket`, `roomOrder`, `guestBooking`, `urgentEscalation`, serta nilai `ai_persona` dari `hotelSetting`.
+
+### `POST /api/admin`
+
+Mendukung `3` aksi melalui field `action`:
+
+| Action | Payload Tambahan | Efek Database |
+| --- | --- | --- |
+| `update_persona` | `aiPersona` (`string`) | `upsert` key `'ai_persona'` di `hotel_settings` |
+| `update_ticket` | `id` (`number`), `status` (`string`) | Update `status` pada `housekeeping_tickets` |
+| `update_escalation` | `id` (`number`), `status` (`string`) | Update `status` pada `urgent_escalations` |

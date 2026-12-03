@@ -1,0 +1,51 @@
+---
+title: Deepgram Voice Agent
+description: Integrasi panggilan suara real-time WebSocket dengan Deepgram Nova-3, Think-Fast, Flux Dewi TTS, dan function calling ke PostgreSQL.
+---
+
+Fitur **Voice Call** memungkinkan tamu berbicara langsung dengan Aegora Assist secara *full-duplex* melalui tombol **PhoneCall** pada halaman `/chat`. Konfigurasi server berada di `src/lib/deepgram.ts` dan klien audio dikelola oleh `src/components/VoiceCallOverlay.tsx`.
+
+## Arsitektur Audio & Model Deepgram
+
+Konfigurasi `getBaseDeepgramSettings()` mendefinisikan spesifikasi audio PCM mentah (*linear16*) dan tiga tahap pipeline agent Deepgram:
+
+| Tahap | Konfigurasi Provider | Parameter Utama |
+| --- | --- | --- |
+| **Audio Input** | `linear16` PCM | `sample_rate: 48000` Hz (mono, *echoCancellation*, *noiseSuppression*, *autoGainControl*) |
+| **Audio Output** | `linear16` PCM | `sample_rate: 24000` Hz, `container: 'none'` |
+| **Listen (STT)** | Deepgram `nova-3` (`v1`) | `language: 'id'` |
+| **Think (LLM)** | Deepgram `think-fast` | `temperature: 0.7`, `voice_prompt_opt_out: false` |
+| **Think Live** | Deepgram `v1` | `agent_backchannel_sensitivity: 0.73`, `presence_check_max_count: 3`, `presence_check_interval_ms: 8000`, `frustration_max_count: 3`, `restricted_terms: ['human', 'transfer']` |
+| **Speak (TTS)** | Deepgram `flux-dewi-id` (`v2`) | `speed: 1`, greeting awal: `'Halo! Ada yang bisa saya bantu?'` |
+
+<Callout type="info" title="Dynamic Grounding dari Database">
+  Saat klien memanggil `GET /api/voice/settings`, server memanggil `buildHotelVoiceContext()` untuk menyuntikkan `hotel_name`, gaya bahasa `ai_persona` aktif, seluruh kamar yang tersedia (`rooms`), serta item `hotel_knowledge` ke dalam `settings.agent.think.prompt`.
+</Callout>
+
+## Voice Function Calling
+
+Voice Agent dilengkapi `4` definisi fungsi (*tools*) yang dieksekusi oleh browser melalui `POST /api/voice/function-call` ketika Deepgram mengirim event `FunctionCallRequest`:
+
+| Nama Fungsi | Parameter Wajib | Aksi Server & Efek UI |
+| --- | --- | --- |
+| `open_booking_form` | *(opsional `room_type`)* | Mengembalikan `ui_action: 'open_booking_modal'` dan memicu `onOpenBookingModal()` di browser |
+| `check_booking` | `booking_code` | Mencari reservasi di `guest_bookings` berdasarkan `bookingCode` (uppercase) |
+| `create_housekeeping_ticket` | `room_number`, `items` | Membuat record baru di `housekeeping_tickets` (`HK-XXXXX`, `status: 'pending'`) |
+| `create_room_order` | `room_number`, `type`, `items` | Membuat pesanan `fnb` atau `spa` di `room_orders` (`ORD-XXXXX`, `billedToFolio: true`) |
+
+Setelah endpoint API mengembalikan hasil, `VoiceCallOverlay` mengirim pesan WebSocket `FunctionCallResponse` berisi `id`, `name`, dan `content` JSON agar agent suara segera membacakan konfirmasinya kepada tamu.
+
+## Siklus Hidup Panggilan & Barge-in (`VoiceCallOverlay.tsx`)
+
+1. **Inisialisasi**: Membuka `AudioContext` playback (`24000` Hz), mengambil konfigurasi dari `/api/voice/settings`, lalu membuka `WebSocket(cfg.ws_url, ['token', cfg.token])`.
+2. **Streaming Mikrofon**: Setelah menerima event `SettingsApplied`, audio capture `ScriptProcessorNode` (`4096` buffer) melakukan *downsampling* dari sample rate hardware browser ke `48000` Hz dan mengonversi `Float32Array` menjadi `Int16Array` sebelum dikirim sebagai binary frame.
+3. **Barge-in Interruption**: Saat tamu mulai berbicara (`UserStartedSpeaking`), fungsi `stopPlayback()` menghentikan seluruh `AudioBufferSourceNode` yang sedang antre diputar sehingga AI langsung berhenti berbicara secara natural.
+4. **Booking Auto-Trigger**: Selain via `FunctionCallRequest`, overlay juga memantau event `ConversationText` untuk kata kunci pemesanan kamar agar modal reservasi tetap terbuka secara responsif.
+
+## Web Speech API Fallback
+
+Jika `DEEPGRAM_API_KEY` belum diisi (`enabled: false`), izin mikrofon/WebSocket bermasalah, atau koneksi terputus sebelum `SettingsApplied`:
+
+- Browser otomatis beralih ke `startWebSpeechFallback()` menggunakan `SpeechRecognition` / `webkitSpeechRecognition` (`id-ID` atau `en-US`).
+- Transkrip dikirim ke `/api/chat/send` melalui `onFallbackSendMessage(trimmed)`.
+- Balasan teks dibacakan ulang menggunakan `window.speechSynthesis` (dengan karakter markdown `*_`#` dibersihkan terlebih dahulu).

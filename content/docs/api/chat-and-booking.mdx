@@ -1,0 +1,106 @@
+---
+title: Chat, PDF & Booking API
+description: Spesifikasi endpoint pengiriman pesan AI, riwayat sesi, upload dokumen PDF, dan reservasi kamar interaktif.
+---
+
+Kelompok endpoint `/api/chat/*` melayani komunikasi teks AI Concierge, pemulihan riwayat percakapan, ekstraksi dokumen PDF, dan pencatatan reservasi kamar.
+
+## Send Message (`POST /api/chat/send`) [#send-message]
+
+Memproses pesan tamu, membuat/memperbarui record `Conversation` berdasarkan `session_id` (dan menautkan `userId` jika user sedang login), menyimpan pesan user serta balasan asisten ke tabel `messages`, lalu mengembalikan hasil lengkap dari `generateChatResponse()`.
+
+<Tabs items={['Request', 'Response 200']}>
+  <Tab value="Request">
+    ```json
+    {
+      "message": "Minta 2 handuk dan sikat gigi ke kamar 304",
+      "session_id": "aegora_abc123_1796239200",
+      "locale": "id"
+    }
+    ```
+    - `session_id`: opsional (dibuat otomatis jika tidak dikirim).
+    - `locale`: `'id'` (default) atau `'en'`.
+  </Tab>
+  <Tab value="Response 200">
+    ```json
+    {
+      "status": "success",
+      "data": {
+        "conversation_id": 14,
+        "session_id": "aegora_abc123_1796239200",
+        "locale": "id",
+        "user_message": {
+          "id": 41,
+          "role": "user",
+          "content": "Minta 2 handuk dan sikat gigi ke kamar 304",
+          "time": "14.22 WIB"
+        },
+        "assistant_message": {
+          "id": 42,
+          "role": "assistant",
+          "content": "**Tiket Housekeeping Berhasil Dibuat (`HK-9K2MP`)**...",
+          "facility": null,
+          "special_action": {
+            "type": "housekeeping_ticket",
+            "ticket_code": "HK-9K2MP",
+            "room": "304"
+          },
+          "time": "14.22 WIB",
+          "source": "housekeeping_dispatch"
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Chat History (`GET /api/chat/history`) [#chat-history]
+
+Mengambil seluruh pesan pada sesi tertentu berdasarkan query parameter `?session_id=...` diurutkan kronologis (`createdAt: 'asc'`).
+
+```bash
+GET /api/chat/history?session_id=aegora_abc123_1796239200
+```
+
+Jika `session_id` tidak ditemukan atau kosong, mengembalikan `{ "status": "success", "data": { "messages": [] } }`.
+
+## Upload PDF (`POST /api/chat/upload-pdf`) [#upload-pdf]
+
+Menerima `multipart/form-data` dengan field:
+
+| Field | Tipe | Wajib | Keterangan |
+| --- | --- | --- | --- |
+| `file` | `File` | **Ya** | File PDF tamu (disimpan di `public/uploads/`) |
+| `session_id` | `string` | **Ya** | ID sesi obrolan aktif |
+| `locale` | `'id' \| 'en'` | Tidak | Bahasa balasan ringkasan AI (default `'id'`) |
+
+```json title="Response 200"
+{
+  "status": "success",
+  "data": {
+    "file_name": "voucher-hotel.pdf",
+    "file_url": "/uploads/1796239200_voucher-hotel.pdf",
+    "assistant_reply": "Terima kasih, dokumen PDF Anda telah kami terima..."
+  }
+}
+```
+
+## Create Booking (`POST /api/chat/booking`) [#create-booking]
+
+Menyimpan data formulir reservasi kamar ke `guest_bookings` dengan kode booking acak `AEG-BKG-XXXXXX` dan status `'pending_hotel_contact'`. Jika `session_id` terhubung dengan `Conversation`, server juga menyisipkan pesan konfirmasi ke tabel `messages`.
+
+```json title="Request Body"
+{
+  "session_id": "aegora_abc123_1796239200",
+  "guest_name": "Bpk. Hendra Wijaya",
+  "guest_phone": "081234567890",
+  "guest_email": "hendra@example.com",
+  "room_type": "Deluxe King Room",
+  "check_in_date": "2026-12-10",
+  "check_out_date": "2026-12-12",
+  "guest_count": 2,
+  "special_requests": "Non-smoking room"
+}
+```
+
+Field wajib: `guest_name`, `guest_phone`, `room_type`, `check_in_date`, `check_out_date` (`422` jika salah satu kosong).

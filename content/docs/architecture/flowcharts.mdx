@@ -1,0 +1,30 @@
+---
+title: System & AI Flowcharts
+description: Alur kerja sistem secara keseluruhan dan alur keputusan AI Concierge yang ringkas dan mudah dipahami.
+---
+
+Halaman ini merangkum cara kerja **Aegora Assist** secara sederhana—mulai dari saat tamu atau staf membuka aplikasi, hingga bagaimana AI memproses setiap pesan dan panggilan suara.
+
+## Flowchart Sistem [#system-flowchart]
+
+Alur berikut menunjukkan bagaimana permintaan dari tamu maupun staf diproses oleh server, AI, dan database hotel hingga kembali menjadi respon di layar.
+
+<SystemFlowchart />
+
+### Poin Utama Alur Sistem
+
+1. **Pemisahan Akses Otomatis**: Setelah login, tamu langsung diarahkan ke layanan **Concierge Chat**, sedangkan staf hotel diarahkan ke **Dashboard Operasional**.
+2. **Satu Pusat Proses**: Semua aktivitas (chat teks, suara, upload PDF, dan booking kamar) diproses di server yang sama sebelum disimpan ke database.
+3. **Sinkron dengan Staf**: Setiap permintaan yang dibuat tamu di chat atau suara langsung tercatat di database dan muncul di dashboard staf.
+
+## Flowchart AI Concierge [#ai-flowchart]
+
+Alur berikut menjelaskan cara AI mengambil keputusan—mengutamakan tindakan cepat untuk kebutuhan mendesak atau operasional, sebelum menjawab pertanyaan bebas memakai AI generatif.
+
+<AiPipelineFlowchart />
+
+### Poin Utama Alur AI
+
+1. **Cek Aturan Cepat Lebih Dulu**: Keluhan darurat, permintaan barang kamar, pesanan makanan/spa, dan niat booking langsung ditangani secara otomatis tanpa menunggu proses AI generatif.
+2. **Jawaban Sesuai Data Hotel**: Untuk pertanyaan bebas, AI selalu membaca data kamar, jam fasilitas, gaya bahasa hotel, dan isi dokumen PDF tamu agar tidak mengarang informasi.
+3. **Tetap Jalan Saat Offline**: Jika koneksi ke layanan AI utama sedang mati atau API key belum dipasang, sistem otomatis memakai mode cadangan agar tamu tetap terlayani.

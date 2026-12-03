@@ -1,0 +1,91 @@
+---
+title: Auth & Profile API
+description: Spesifikasi endpoint autentikasi sesi JWT (login, register, me, logout) dan manajemen profil tamu.
+---
+
+Endpoint autentikasi menerbitkan dan memvalidasi HTTP-only cookie `aegora_session` (`HS256`, berlaku 7 hari).
+
+## Login (`POST /api/auth/login`) [#login]
+
+Memverifikasi email (case-insensitive) dan password menggunakan `bcrypt.compare`, lalu menyetel cookie sesi.
+
+<Tabs items={['Request', 'Response 200', 'Error 401']}>
+  <Tab value="Request">
+    ```json
+    {
+      "email": "tamu@aegora.com",
+      "password": "password123"
+    }
+    ```
+  </Tab>
+  <Tab value="Response 200">
+    ```json
+    {
+      "status": "success",
+      "redirectTo": "/chat",
+      "user": {
+        "id": 2,
+        "name": "Bpk. Hendra Wijaya",
+        "email": "tamu@aegora.com",
+        "role": "user"
+      }
+    }
+    ```
+    Catatan: jika `isStaffRole(user.role, user.email)` bernilai `true`, field `redirectTo` bernilai `"/admin"`.
+  </Tab>
+  <Tab value="Error 401">
+    ```json
+    {
+      "error": "Kombinasi email dan password yang Anda masukkan tidak sesuai."
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Register (`POST /api/auth/register`) [#register]
+
+Mendaftarkan akun tamu baru dengan `role: 'user'`. Validasi mencakup kelengkapan `name`, `phone`, `email`, `password` (minimal 6 karakter), kecocokan `password_confirmation`, serta keunikan email.
+
+```json title="Request Body"
+{
+  "name": "Hendra Wijaya",
+  "phone": "081234567890",
+  "email": "hendra@example.com",
+  "password": "password123",
+  "password_confirmation": "password123"
+}
+```
+
+Response sukses (`200`) otomatis menyetel cookie `aegora_session` dan mengembalikan `{ "status": "success", "redirectTo": "/chat", "user": { ... } }`.
+
+## Current User (`GET /api/auth/me`) [#current-user]
+
+Mengecek status sesi pengguna saat ini tanpa melempar error `401`.
+
+```json
+{
+  "authenticated": true,
+  "user": {
+    "id": 2,
+    "name": "Bpk. Hendra Wijaya",
+    "email": "tamu@aegora.com",
+    "role": "user",
+    "phone": "+62 812-3456-7890",
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+}
+```
+
+Jika belum login, mengembalikan `{ "authenticated": false, "user": null }`.
+
+## Logout (`POST /api/auth/logout`) [#logout]
+
+Menghapus cookie `aegora_session` dan mengembalikan `{ "status": "success", "redirectTo": "/" }`.
+
+## Get Profile & Riwayat (`GET /api/profile`) [#get-profile]
+
+Memerlukan sesi login valid (`401` jika tidak ada sesi). Mengembalikan data user serta maksimal `25` percakapan terakhir milik user (`conversations`) beserta jumlah pesan (`_count.messages`) dan cuplikan pesan terakhir (`messages` `take: 1`).
+
+## Update Profile (`PUT` / `PATCH /api/profile`) [#update-profile]
+
+Memperbarui `name`, `phone`, `email`, dan secara opsional `password` (minimal 6 karakter + cocok dengan `password_confirmation`). Server mengecek duplikasi email terhadap akun lain (`NOT: { id: user.id }`) dan memperbarui JWT cookie `aegora_session` setelah perubahan berhasil.

@@ -1,0 +1,62 @@
+---
+title: Environment Variables
+description: Referensi lengkap seluruh variabel lingkungan (.env) yang dibaca oleh Prisma, Auth JWT, Netra LLM, dan Deepgram Voice Agent.
+---
+
+Aegora Assist membaca konfigurasi runtime dari environment variables. Beberapa variabel memiliki nilai *fallback* bawaan agar aplikasi tetap dapat berjalan dalam mode simulasi lokal saat pengembangan.
+
+## Database & Autentikasi
+
+| Variabel | Wajib | Default Fallback | Sumber File |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | **Ya** | — | `prisma/schema.prisma` |
+| `JWT_SECRET` | Disarankan | `'aegora-assist-super-secret-jwt-key-2026'` | `src/lib/auth.ts` |
+| `NODE_ENV` | Otomatis | `'development'` | `src/lib/auth.ts`, `src/lib/prisma.ts` |
+
+<Callout type="warn" title="Keamanan Produksi">
+  Nilai `JWT_SECRET` fallback hanya ditujukan untuk pengembangan lokal. Pada lingkungan produksi, selalu set `JWT_SECRET` dengan string acak minimal 32 karakter dan pastikan `NODE_ENV=production` agar cookie `aegora_session` mengaktifkan flag `secure: true`.
+</Callout>
+
+## Netra Runtime (Text AI Concierge)
+
+Digunakan oleh `callNetraApi()` pada `src/lib/netraChat.ts`. Jika `NETRA_API_KEY` kosong atau bernilai `'YOUR_NETRA_API_KEY_HERE'`, sistem secara otomatis beralih ke `generateSimulatedHotelResponse()`.
+
+| Variabel | Wajib | Default | Deskripsi |
+| --- | --- | --- | --- |
+| `NETRA_API_KEY` | Opsional | `""` | Bearer token autentikasi Netra Runtime API |
+| `NETRA_API_URL` | Opsional | `https://api.netraruntime.com/v1` | Base URL endpoint (otomatis ditambah `/chat/completions` jika belum ada) |
+| `NETRA_MODEL` | Opsional | `deepseek/deepseek-v4.1-flash` | Identifier model LLM yang dipanggil |
+| `NETRA_TEMPERATURE` | Opsional | `0.7` | Kreativitas respons model (`0.0` – `1.0`) |
+| `NETRA_MAX_TOKENS` | Opsional | `1500` | Batas maksimum token output per jawaban |
+| `NETRA_TIMEOUT` | Opsional | `30` | Timeout permintaan HTTP ke Netra API dalam satuan detik |
+
+## Deepgram Voice Agent (Panggilan Suara)
+
+Digunakan oleh `GET /api/voice/settings`. Jika `DEEPGRAM_API_KEY` tidak diatur, endpoint mengembalikan `{ enabled: false }` dan klien (`VoiceCallOverlay.tsx`) otomatis menggunakan **Web Speech API** browser.
+
+| Variabel | Wajib | Default | Deskripsi |
+| --- | --- | --- | --- |
+| `DEEPGRAM_API_KEY` | Opsional | `""` | API key Deepgram untuk otorisasi sub-protokol WebSocket `token` |
+| `DEEPGRAM_AGENT_URL` | Opsional | `wss://agent.deepgram.com/v1/agent/converse` | URL WebSocket Deepgram Voice Agent |
+
+## Contoh File `.env` Lengkap
+
+```dotenv title=".env"
+# PostgreSQL Connection
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/aegora_assist?schema=public"
+
+# Session JWT (HS256)
+JWT_SECRET="super-secret-production-key-change-me"
+
+# Netra LLM Provider (Optional - falls back to simulated concierge if omitted)
+NETRA_API_KEY="sk-netra-..."
+NETRA_API_URL="https://api.netraruntime.com/v1"
+NETRA_MODEL="deepseek/deepseek-v4.1-flash"
+NETRA_TEMPERATURE="0.7"
+NETRA_MAX_TOKENS="1500"
+NETRA_TIMEOUT="30"
+
+# Deepgram Voice Agent (Optional - falls back to browser Web Speech API if omitted)
+DEEPGRAM_API_KEY="dg-..."
+DEEPGRAM_AGENT_URL="wss://agent.deepgram.com/v1/agent/converse"
+```

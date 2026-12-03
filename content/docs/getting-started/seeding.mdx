@@ -1,0 +1,44 @@
+---
+title: Database Seeding
+description: Rincian akun demo, pengaturan default hotel, katalog kamar, dan data pengetahuan hotel dari prisma/seed.ts.
+---
+
+Script `prisma/seed.ts` bersifat **idempoten** (menggunakan `upsert` untuk user, pengaturan, dan kamar, serta pengecekan `count() === 0` untuk `hotel_knowledge`). Menjalankannya berulang kali aman dan tidak menduplikasi data.
+
+```bash
+npx tsx prisma/seed.ts
+```
+
+## Akun Demo Terdaftar
+
+Password seluruh akun demo di-hash menggunakan `bcryptjs` (cost factor `10`) dengan nilai awal `password123`.
+
+| Peran | Email | Password | Nama Tampilan | Redirect Setelah Login |
+| --- | --- | --- | --- | --- |
+| `staff` | `admin@aegora.com` | `password123` | Duty Manager & Staff Aegora | `/admin` |
+| `user` | `tamu@aegora.com` | `password123` | Bpk. Hendra Wijaya | `/chat` |
+
+## Pengaturan Default (`hotel_settings`)
+
+| Key | Value Default | Fungsi |
+| --- | --- | --- |
+| `hotel_name` | `Aegora Hotel & Hospitality` | Nama hotel yang disisipkan ke system prompt Text AI dan Voice AI |
+| `ai_persona` | `jakarta_business` | Persona gaya bahasa aktif (`jakarta_business`, `bali_resort`, atau `luxury_heritage`) |
+| `hotel_phone` | `+62 812-3456-7890` | Nomor kontak resepsionis / WhatsApp hotel |
+| `proactive_upsell` | `1` | Flag aktivasi penawaran upselling proaktif |
+
+## Katalog Kamar (`rooms`)
+
+| Nama Kamar | Slug | Kategori | Tarif / Malam | Pajak | Kapasitas & Luas |
+| --- | --- | --- | --- | --- | --- |
+| **Deluxe King / Twin Room** | `deluxe-king-twin` | `deluxe` | `IDR 1.250.000` | `21%` | 2 tamu, `36 m²`, `12` unit, King Koil / Twin |
+| **Executive Club Suite** | `executive-club-suite` | `suite` | `IDR 2.450.000` | `21%` | 3 tamu, `58 m²`, `4` unit, 1 King Bed + Living Room |
+
+## Basis Pengetahuan Hotel (`hotel_knowledge`)
+
+Jika tabel `hotel_knowledge` masih kosong, seeder menyisipkan 4 entri resmi dwibahasa (`content` & `contentEn`):
+
+1. **`policy` — Waktu Check-in & Check-out** (`Front Desk Lobby`, `24 Jam`): Check-in mulai `14.00 WIB`, check-out maksimal `12.00 WIB`, tersedia check-out ekspres.
+2. **`dining` — The Verandah Restaurant** (`Lantai Lobby`, `06:00 - 23:00 WIB`): All-day fine dining (Nasi Goreng Truffle `IDR 185.000++`, Wagyu Ribeye `IDR 640.000++`, High Tea Set `IDR 290.000++`), tagihan masuk folio kamar.
+3. **`spa` — Aegora Spa & Wellness** (`Lantai 5`, `09:00 - 22:00 WIB`): Royal Balinese Massage 90 menit (`IDR 750.000++`), Javanese Lulur Ritual 120 menit (`IDR 950.000++`), Couples Serenity Retreat (`IDR 1.450.000++`).
+4. **`facility` — Infinity Pool, Sky Lounge & Fitness Center** (`Lantai 3`, `06:00 - 21:00 WIB`): Kolam renang air hangat Infinity Pool & Sky Lounge serta Fitness Center 24 jam gratis untuk tamu.

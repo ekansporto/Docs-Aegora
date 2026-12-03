@@ -1,0 +1,91 @@
+---
+title: AI Concierge Engine
+description: Pipeline pemrosesan pesan teks di src/lib/netraChat.ts mulai dari deteksi darurat, dispatch operasional, hingga LLM Netra DeepSeek.
+---
+
+Mesin percakapan teks **Aegora Assist** berpusat pada fungsi `generateChatResponse(message, history, locale, sessionId)` di `src/lib/netraChat.ts`. Setiap pesan tamu dievaluasi secara berurutan melalui **7 tahapan prioritas** agar tindakan operasional hotel dieksekusi secara deterministik tanpa risiko halusinasi LLM.
+
+## Urutan Pipeline Prioritas
+
+<Steps>
+  <Step>
+    ### 1. Emergency Detector (`emergency_detector`)
+
+    Mencocokkan kata kunci darurat keselamatan/medis: `kebakaran`, `api`, `asap`, `pingsan`, `sesak`, `serangan jantung`, `darurat`, `emergency`, `pencuri`, `maling`, `darah`, `ambulan`.
+
+    - Mengekstrak nomor kamar via `extractRoomNumber()`.
+    - Membuat record pada `urgent_escalations` dengan `sentiment: 'emergency'` dan `priority: 'critical'`.
+    - Mengembalikan `special_action: { type: 'emergency_escalation', room }` serta mengarahkan tamu menekan **ext. 0** atau menghubungi `+62 812-3456-7890`.
+  </Step>
+  <Step>
+    ### 2. Urgent Complaint Escalation (`sentiment_escalation`)
+
+    Mencocokkan keluhan fasilitas berat: `bocor`, `berisik`, `rusak`, `bau`, `kotor`, `kecewa`, `marah`, `parah`, `komplain`, `protes`, `mati lampu`, `air mati`, `tidak dingin`, `panas banget`.
+
+    - Membuat record `urgent_escalations` dengan `sentiment: 'angry'`, `priority: 'critical'`, `status: 'open'`.
+    - Memberikan permintaan maaf empatik dalam bahasa tamu (`id`/`en`) dan meneruskan ke Duty Manager & Tim Engineering.
+    - Mengembalikan `special_action: { type: 'urgent_escalation', room }`.
+  </Step>
+  <Step>
+    ### 3. Housekeeping Dispatch (`housekeeping_dispatch`)
+
+    Mencocokkan permintaan perlengkapan kamar: `handuk`, `towel`, `sikat gigi`, `pasta gigi`, `sabun`, `shampoo`, `bantal`, `selimut`, `air mineral`, `housekeeping`, `bersihkan kamar`, `ganti sprei`, `setrika`.
+
+    - Membuat kode tiket unik berformat `HK-XXXXX` (5 karakter alfanumerik) melalui `randomCode('HK')`.
+    - Menyimpan ke `housekeeping_tickets` (`status: 'pending'`, `roomNumber` default `'Belum disebut'` jika tidak terdeteksi).
+    - Mengembalikan `special_action: { type: 'housekeeping_ticket', ticket_code, room }` dengan estimasi pengantaran `10–15 menit`.
+  </Step>
+  <Step>
+    ### 4. F&B & Spa Room Order (`folio_order_dispatch`)
+
+    Mencocokkan permintaan makan/minum/spa (`pesan`, `order`, `mau makan`, `nasi goreng`, `kopi`, `teh`, `jus`, `wagyu`, `spa`, `pijat`, `massage`, `lulur`), **kecuali** jika kalimat mengandung frasa reservasi kamar (`pesan kamar`, `booking kamar`, `book room`, `reservasi kamar`).
+
+    - Menentukan `type = 'spa'` jika mengandung `spa|pijat|massage|lulur|aromaterapi`, selain itu `'fnb'`.
+    - Membuat kode pesanan `ORD-XXXXX` dan menyimpan ke `room_orders` dengan `billedToFolio: true`, `totalAmount: 0`, `status: 'confirmed'`.
+    - Mengembalikan `special_action: { type: 'room_order', order_code, order_type, room }`.
+  </Step>
+  <Step>
+    ### 5. Booking Intent Detection (`booking_intent`)
+
+    Mencocokkan frasa: `pesan kamar`, `booking kamar`, `book a room`, `reservasi kamar`, `ingin menginap`, `mau menginap`, `book room`.
+
+    - Mengembalikan `special_action: { type: 'booking_form' }` yang memicu frontend `/chat` membuka **Formulir Reservasi Kamar Interaktif** secara otomatis.
+  </Step>
+  <Step>
+    ### 6. LLM Generatif via Netra Runtime (`netra_deepseek`)
+
+    Jika pesan bersifat tanya-jawab umum, konsultasi dokumen PDF, atau percakapan bebas:
+
+    - Mengambil hingga `3` dokumen terbaru dari `chat_documents` berdasarkan `sessionId` (dipotong maksimal `3000` karakter ke system prompt).
+    - Membaca `hotel_name`, `ai_persona`, seluruh `rooms` (`isAvailable: true`), dan `hotel_knowledge` (`isActive: true`) dari PostgreSQL.
+    - Mengirim `system` prompt + `12` pesan riwayat terakhir + pesan terbaru ke `POST {NETRA_API_URL}/chat/completions`.
+    - Jika `history.length > 0`, system prompt menginstruksikan AI agar **tidak mengulang salam perkenalan**.
+  </Step>
+  <Step>
+    ### 7. Simulated Offline Fallback (`simulated` / `simulated_upsell`)
+
+    Jika `NETRA_API_KEY` belum dikonfigurasi atau panggilan ke Netra API gagal/timeout (`NETRA_TIMEOUT`, default `30` detik), `generateSimulatedHotelResponse()` menangani:
+
+    - **Proactive Upsell** (`ulang tahun`, `birthday`, `honeymoon`, `anniversary`, `bulan madu`): menawarkan *Paket Dekorasi Mawar Romantis & Artisanal Cake* (`IDR 350.000`) atau *Diskon 30% Upgrade Executive Club Suite* (`special_action: { type: 'proactive_upsell' }`).
+    - **Info Kamar & Tarif**: menampilkan tarif Deluxe King/Twin (`IDR 1.250.000++`) & Executive Club Suite (`IDR 2.450.000++`).
+    - **Info Fasilitas**: jam operasional The Verandah, Infinity Pool, Aegora Spa, Fitness Center 24 jam, dan Wi-Fi `Aegora_Guest_5G`.
+  </Step>
+</Steps>
+
+## Ekstraksi Nomor Kamar (`extractRoomNumber`)
+
+Fungsi `extractRoomNumber(message)` mengekstrak nomor kamar tamu menggunakan dua pola regex berurutan:
+
+1. Pola berlabel: `/(?:kamar|room|no\.?|nomor)\s*#?\s*(\d{2,4})/i` (contoh: `kamar 304`, `Room #1205`, `no. 45`).
+2. Pola angka tiga digit berdiri sendiri: `/\b([1-9]\d{2})\b/` (contoh: `handuk ke 304`).
+
+## Struktur Output `ChatAiResult`
+
+```ts
+export interface ChatAiResult {
+  content: string;
+  facility: Record<string, unknown> | null;
+  special_action: Record<string, unknown> | null;
+  source: string;
+}
+```
